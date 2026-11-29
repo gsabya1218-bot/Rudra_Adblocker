@@ -141,10 +141,15 @@ class RudraVpnService : VpnService() {
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(5, TimeUnit.SECONDS)
             .callTimeout(8, TimeUnit.SECONDS)
-            .dns { host ->
-                if (host == "cloudflare-dns.com") listOf(InetAddress.getByAddress(byteArrayOf(1, 1, 1, 1)))
-                else okhttp3.Dns.SYSTEM.lookup(host)
-            }
+            .dns(object : okhttp3.Dns {
+                override fun lookup(hostname: String): List<InetAddress> {
+                    return if (hostname == "cloudflare-dns.com") {
+                        listOf(InetAddress.getByAddress(byteArrayOf(1, 1, 1, 1)))
+                    } else {
+                        okhttp3.Dns.SYSTEM.lookup(hostname)
+                    }
+                }
+            })
             .build()
     }
 }
