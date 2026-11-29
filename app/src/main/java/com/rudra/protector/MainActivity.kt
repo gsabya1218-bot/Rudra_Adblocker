@@ -1,8 +1,10 @@
 package com.rudra.protector
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.net.VpnService
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
@@ -12,6 +14,7 @@ import android.widget.TextView
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var action: Button
+    private lateinit var testResult: TextView
     private val vpnRequest = 4101
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,8 +31,7 @@ class MainActivity : Activity() {
         root.addView(text("RUDRA", 34f, 0xFFFFFFFF.toInt()))
         root.addView(text("AD PROTECTOR", 14f, 0xFF61C89A.toInt()))
         status = text("Protection is off", 22f, 0xFFFFFFFF.toInt())
-        val statusParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = 56 }
-        root.addView(status, statusParams)
+        root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 42 })
         root.addView(text(
             "Filters configured DNS advertising domains. It does not scan files or guarantee protection from hacking.",
             14f, 0xFFB8C7D2.toInt()
@@ -38,13 +40,58 @@ class MainActivity : Activity() {
             text = "Start protection"
             setOnClickListener { toggle() }
         }
-        root.addView(action, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 32 })
+        root.addView(action, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 24 })
+        val test = Button(this).apply {
+            text = "Run quick app test"
+            setOnClickListener { runQuickTest() }
+        }
+        root.addView(test, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
+        testResult = text("Quick test not run yet", 13f, 0xFFB8C7D2.toInt())
+        root.addView(testResult, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
         root.addView(text(
-            "Rudra only changes routing while you explicitly enable protection. Stop it here to restore normal routing. It does not change Wi-Fi, mobile-data, APN or system DNS settings.",
+            "Stopping protection restores normal routing. Rudra does not change Wi-Fi, mobile-data, APN or system DNS settings.",
             12f, 0xFF91A5B4.toInt()
-        ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = 28 })
+        ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = 22 })
+        val uninstall = Button(this).apply {
+            text = "Uninstall Rudra"
+            setOnClickListener { confirmUninstall() }
+        }
+        root.addView(uninstall, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 24 })
         setContentView(root)
         refresh()
+    }
+
+    private fun runQuickTest() {
+        val checks = listOf(
+            "Blocklist test" to (DomainBlocklist.isBlocked("ads.doubleclick.net") &&
+                !DomainBlocklist.isBlocked("example.com")),
+            "DNS parser test" to (DnsCodec.readQuestion(dnsTestPacket())?.name == "example.com")
+        )
+        val passed = checks.count { it.second }
+        val vpn = if (RudraVpnService.isRunning) "VPN: active" else "VPN: off (start protection to test the tunnel)"
+        testResult.text = passed.toString() + "/" + checks.size +
+            " local checks passed\n" + vpn +
+            "\nDevice-level network testing is still required."
+        testResult.setTextColor(if (passed == checks.size) 0xFF61C89A.toInt() else 0xFFFFB36B.toInt())
+    }
+
+    private fun dnsTestPacket(): ByteArray {
+        val qname = byteArrayOf(7) + "example".toByteArray() + byteArrayOf(3) +
+            "com".toByteArray() + byteArrayOf(0, 1, 0, 1)
+        return ByteArray(12) + qname
+    }
+
+    private fun confirmUninstall() {
+        AlertDialog.Builder(this)
+            .setTitle("Uninstall Rudra?")
+            .setMessage("Android will ask you to confirm removal of Rudra Ad Protector. Protection will stop when the app is removed.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue") { _, _ ->
+                stopService(Intent(this, RudraVpnService::class.java))
+                val deleteIntent = Intent(Intent.ACTION_DELETE, Uri.parse("package:" + packageName))
+                startActivity(deleteIntent)
+            }
+            .show()
     }
 
     private fun toggle() {
