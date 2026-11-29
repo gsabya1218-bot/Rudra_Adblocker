@@ -32,6 +32,8 @@ jobs:
         run: gradle --no-daemon assembleDebug
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
+      - name: Run Android Lint
+        run: gradle --no-daemon lintDebug
       - name: Build release APK for QA
         run: gradle --no-daemon assembleRelease
       - name: Upload debug APK for internal testing
