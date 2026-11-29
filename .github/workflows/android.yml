@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   verify:
@@ -48,3 +48,17 @@ jobs:
           name: rudra-release-unsigned-qa
           path: app/build/outputs/apk/release/*.apk
           retention-days: 14
+      - name: Publish public debug APK download for phone testing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/rudra-apk
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/rudra-apk/Rudra-Ad-Protector.apk
+          cd /tmp/rudra-apk
+          git init
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b apk-download
+          git add Rudra-Ad-Protector.apk
+          git commit -m "Publish Rudra phone-testing APK"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:apk-download
