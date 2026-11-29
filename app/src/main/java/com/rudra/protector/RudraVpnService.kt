@@ -59,11 +59,17 @@ class RudraVpnService : VpnService() {
                     val packet = Ipv4Udp.parse(buffer, count) ?: continue
                     if (packet.destinationPort != 53 ||
                         !packet.destinationIp.contentEquals(byteArrayOf(10, 111, 0, 2))) continue
+                    if (packet.payload.size > 1400) {
+                        throw IOException("Oversized DNS query; disabling Rudra to restore normal connectivity")
+                    }
                     val question = DnsCodec.readQuestion(packet.payload) ?: continue
                     val answer = if (DomainBlocklist.isBlocked(question.name)) {
                         DnsCodec.nxdomain(packet.payload, question)
                     } else {
                         resolveDns(packet.payload) ?: throw IOException("DNS upstream unavailable; disabling Rudra to restore normal connectivity")
+                    }
+                    if (answer.size > 1400) {
+                        throw IOException("Oversized DNS response; disabling Rudra to restore normal connectivity")
                     }
                     output.write(Ipv4Udp.response(packet, answer))
                 }
