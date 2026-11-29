@@ -9,6 +9,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import java.io.FileInputStream
+import java.io.IOException
 import java.io.FileOutputStream
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
@@ -62,7 +63,7 @@ class RudraVpnService : VpnService() {
                     val answer = if (DomainBlocklist.isBlocked(question.name)) {
                         DnsCodec.nxdomain(packet.payload, question)
                     } else {
-                        resolveDns(packet.payload) ?: continue
+                        resolveDns(packet.payload) ?: throw IOException("DNS upstream unavailable; disabling Rudra to restore normal connectivity")
                     }
                     output.write(Ipv4Udp.response(packet, answer))
                 }
@@ -100,6 +101,7 @@ class RudraVpnService : VpnService() {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun buildNotification(): Notification {
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID)
             else @Suppress("DEPRECATION") Notification.Builder(this)
