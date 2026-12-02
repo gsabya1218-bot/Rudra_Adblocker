@@ -8,6 +8,8 @@ Rudra creates a local Android VPN interface to receive DNS requests for filterin
 
 The app's permission-review and app-install event history and the user's custom allowed-domain list are stored locally on your device. Custom allowed domains are used only to bypass matching entries in Rudra's local DNS blocklist.
 
+Optional family controls store child nicknames, approved app package names, parent PIN verification hashes, a salted recovery-code hash, and parent-set daily app limits locally. If the parent enables Android Usage Access, Rudra reads per-app foreground-use totals for the current day on-device. On a device where Rudra has been explicitly provisioned as Android Device Owner, it can use Android Lock Task Mode and suspend approved apps after their configured daily limits. Rudra does not upload child profiles, usage totals, PINs, recovery codes, or app allowlists to a Rudra-operated server. The one-time recovery code is shown to the parent and should be stored offline.
+
 ## DNS resolver
 
 DNS requests for domains that are not blocked are forwarded to Cloudflare DNS over HTTPS at cloudflare-dns.com (1.1.1.1). Cloudflare receives the DNS query and processes it under its own privacy policy and retention practices. Please review Cloudflare's current privacy documentation before enabling protection.
