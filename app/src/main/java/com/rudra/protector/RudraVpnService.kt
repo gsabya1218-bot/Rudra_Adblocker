@@ -63,7 +63,9 @@ class RudraVpnService : VpnService() {
                         throw IOException("Oversized DNS query; disabling Rudra to restore normal connectivity")
                     }
                     val question = DnsCodec.readQuestion(packet.payload) ?: continue
-                    val answer = if (DomainBlocklist.isBlocked(question.name)) {
+                    val allowlist = getSharedPreferences("rudra_preferences", MODE_PRIVATE)
+                        .getStringSet("dns_allowlist", emptySet())?.toSet() ?: emptySet()
+                    val answer = if (DomainBlocklist.isBlocked(question.name, allowlist)) {
                         DnsCodec.nxdomain(packet.payload, question)
                     } else {
                         resolveDns(packet.payload) ?: throw IOException("DNS upstream unavailable; disabling Rudra to restore normal connectivity")
