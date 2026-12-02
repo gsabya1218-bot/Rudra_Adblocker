@@ -24,6 +24,8 @@ object ChildProfileStore {
     private const val PIN_HASH = "parent_pin_hash"
     private const val RECOVERY_SALT = "parent_recovery_salt"
     private const val RECOVERY_HASH = "parent_recovery_hash"
+    private const val AUTH_FAILURES = "parent_auth_failures"
+    private const val AUTH_LOCK_UNTIL = "parent_auth_lock_until"
     private const val PIN_ITERATIONS = 120_000
     private const val PIN_BITS = 256
 
@@ -78,7 +80,10 @@ object ChildProfileStore {
         prefs(context).contains(PIN_SALT) && prefs(context).contains(PIN_HASH)
 
     fun setParentPin(context: Context, pin: CharArray): Boolean {
-        if (pin.size < 6 || pin.any { !it.isDigit() }) return false
+        if (pin.size < 6 || pin.any { !it.isDigit() }) {
+            pin.fill('\u0000')
+            return false
+        }
         return try {
             val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
             val hash = derive(pin, salt)
@@ -94,40 +99,60 @@ object ChildProfileStore {
         }
     }
 
-
     fun setParentPinAndCreateRecovery(context: Context, pin: CharArray): String? {
         if (pin.size < 6 || pin.any { !it.isDigit() }) {
             pin.fill('\u0000')
             return null
         }
-        val code = newRecoveryCode()
-        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        if (!setParentPin(context, pin)) return null
-        val hash = derive(code.toCharArray(), salt)
-        prefs(context).edit()
-            .putString(RECOVERY_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
-            .putString(RECOVERY_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
-            .apply()
-        return code
+        return try {
+            val pinSalt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+            val pinHash = derive(pin, pinSalt)
+            val code = newRecoveryCode()
+            val recoverySalt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+            val recoveryHash = derive(code.toCharArray(), recoverySalt)
+            prefs(context).edit()
+                .putString(PIN_SALT, Base64.encodeToString(pinSalt, Base64.NO_WRAP))
+                .putString(PIN_HASH, Base64.encodeToString(pinHash, Base64.NO_WRAP))
+                .putString(RECOVERY_SALT, Base64.encodeToString(recoverySalt, Base64.NO_WRAP))
+                .putString(RECOVERY_HASH, Base64.encodeToString(recoveryHash, Base64.NO_WRAP))
+                .remove(AUTH_FAILURES)
+                .remove(AUTH_LOCK_UNTIL)
+                .apply()
+            code
+        } catch (_: Exception) {
+            null
+        } finally {
+            pin.fill('\u0000')
+        }
     }
 
     fun resetParentPinWithRecovery(context: Context, recoveryCode: CharArray, newPin: CharArray): String? {
         try {
-            if (newPin.size < 6 || newPin.any { !it.isDigit() }) return null
+            if (newPin.size < 6 || newPin.any { !it.isDigit() } ||
+                recoveryCode.size != 12 || recoveryCode.any { !it.isDigit() }) return null
             val p = prefs(context)
+            if (p.getLong(AUTH_LOCK_UNTIL, 0L) > System.currentTimeMillis()) return null
             val saltText = p.getString(RECOVERY_SALT, null) ?: return null
             val hashText = p.getString(RECOVERY_HASH, null) ?: return null
             val salt = Base64.decode(saltText, Base64.NO_WRAP)
             val expected = Base64.decode(hashText, Base64.NO_WRAP)
             val actual = derive(recoveryCode, salt)
-            if (!MessageDigest.isEqual(expected, actual)) return null
+            if (!MessageDigest.isEqual(expected, actual)) {
+                recordAuthFailure(p)
+                return null
+            }
             val newCode = newRecoveryCode()
-            val newSalt = ByteArray(16).also { SecureRandom().nextBytes(it) }
-            if (!setParentPin(context, newPin)) return null
-            val newHash = derive(newCode.toCharArray(), newSalt)
+            val newPinSalt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+            val newPinHash = derive(newPin, newPinSalt)
+            val newRecoverySalt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+            val newRecoveryHash = derive(newCode.toCharArray(), newRecoverySalt)
             p.edit()
-                .putString(RECOVERY_SALT, Base64.encodeToString(newSalt, Base64.NO_WRAP))
-                .putString(RECOVERY_HASH, Base64.encodeToString(newHash, Base64.NO_WRAP))
+                .putString(PIN_SALT, Base64.encodeToString(newPinSalt, Base64.NO_WRAP))
+                .putString(PIN_HASH, Base64.encodeToString(newPinHash, Base64.NO_WRAP))
+                .putString(RECOVERY_SALT, Base64.encodeToString(newRecoverySalt, Base64.NO_WRAP))
+                .putString(RECOVERY_HASH, Base64.encodeToString(newRecoveryHash, Base64.NO_WRAP))
+                .remove(AUTH_FAILURES)
+                .remove(AUTH_LOCK_UNTIL)
                 .apply()
             return newCode
         } catch (_: Exception) {
@@ -144,16 +169,36 @@ object ChildProfileStore {
     }
 
     fun verifyParentPin(context: Context, pin: CharArray): Boolean {
+        val p = prefs(context)
         return try {
-            val p = prefs(context)
+            if (p.getLong(AUTH_LOCK_UNTIL, 0L) > System.currentTimeMillis()) return false
             val salt = Base64.decode(p.getString(PIN_SALT, "") ?: "", Base64.NO_WRAP)
             val expected = Base64.decode(p.getString(PIN_HASH, "") ?: "", Base64.NO_WRAP)
-            MessageDigest.isEqual(expected, derive(pin, salt))
+            val valid = MessageDigest.isEqual(expected, derive(pin, salt))
+            if (valid) {
+                p.edit().remove(AUTH_FAILURES).remove(AUTH_LOCK_UNTIL).apply()
+            } else {
+                recordAuthFailure(p)
+            }
+            valid
         } catch (_: Exception) {
             false
         } finally {
             pin.fill('\u0000')
         }
+    }
+
+    private fun recordAuthFailure(p: android.content.SharedPreferences) {
+        val attempts = p.getInt(AUTH_FAILURES, 0) + 1
+        val lockMillis = when {
+            attempts >= 15 -> 30 * 60_000L
+            attempts >= 10 -> 5 * 60_000L
+            attempts >= 5 -> 30_000L
+            else -> 0L
+        }
+        val editor = p.edit().putInt(AUTH_FAILURES, attempts)
+        if (lockMillis > 0) editor.putLong(AUTH_LOCK_UNTIL, System.currentTimeMillis() + lockMillis)
+        editor.apply()
     }
 
     private fun derive(pin: CharArray, salt: ByteArray): ByteArray {
