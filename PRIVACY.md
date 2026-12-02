@@ -6,7 +6,7 @@ Last updated: December 2, 2026
 
 Rudra creates a local Android VPN interface to receive DNS requests for filtering. It compares requested domain names against a small on-device blocklist. Rudra's current design does not send browsing history or app-scan results to a Rudra-operated server.
 
-The app's permission-review and app-install event history is stored locally on your device.
+The app's permission-review and app-install event history and the user's custom allowed-domain list are stored locally on your device. Custom allowed domains are used only to bypass matching entries in Rudra's local DNS blocklist.
 
 ## DNS resolver
 
@@ -22,7 +22,7 @@ The optional app review checks selected permissions and installation-source info
 
 ## Limitations
 
-DNS filtering is not antivirus protection. It cannot inspect encrypted app traffic, detect every malicious app, or guarantee that all advertising is blocked. Some games may lose rewarded-ad functionality or other features while filtering is active.
+The current packet engine processes IPv4 UDP DNS only. It does not currently intercept IPv6 DNS, DNS-over-TCP, DNS-over-TLS, or app-specific encrypted DNS. DNS filtering is not antivirus protection. It cannot inspect encrypted app traffic, detect every malicious app, or guarantee that all advertising is blocked. Some games may lose rewarded-ad functionality or other features while filtering is active.
 
 ## Contact
 
