@@ -7,45 +7,59 @@ import android.app.Service
 import android.content.Intent
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
-import android.os.Looper
 
 class ScreenTimeMonitorService : Service() {
-    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var worker: HandlerThread
+    private lateinit var workerHandler: Handler
     private var profileId: String? = null
     private val monitor = object : Runnable {
         override fun run() {
             val id = profileId ?: return
             val profile = ChildProfileStore.profiles(this@ScreenTimeMonitorService)
                 .firstOrNull { it.id == id }
-            if (profile != null && ManagedModeController.isDeviceOwner(this@ScreenTimeMonitorService) &&
+            if (profile == null) {
+                stopSelf()
+                return
+            }
+            if (ManagedModeController.isDeviceOwner(this@ScreenTimeMonitorService) &&
                 ScreenTimeController.hasUsageAccess(this@ScreenTimeMonitorService)) {
                 ScreenTimeController.enforce(this@ScreenTimeMonitorService, profile)
             }
-            handler.postDelayed(this, 30_000L)
+            workerHandler.postDelayed(this, CHECK_INTERVAL_MS)
         }
     }
 
     override fun onCreate() {
         super.onCreate()
         createChannel()
+        worker = HandlerThread("RudraScreenTimeMonitor")
+        worker.start()
+        workerHandler = Handler(worker.looper)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         profileId = intent?.getStringExtra(EXTRA_PROFILE_ID)
+            ?: prefs.getString(ACTIVE_PROFILE_ID, null)
         val id = profileId
-        if (id == null || !ManagedModeController.isDeviceOwner(this) || !ScreenTimeController.hasUsageAccess(this)) {
+        if (id == null || !ManagedModeController.isDeviceOwner(this) ||
+            !ScreenTimeController.hasUsageAccess(this)) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        prefs.edit().putString(ACTIVE_PROFILE_ID, id).apply()
         startForeground(NOTIFICATION_ID, notification())
-        handler.removeCallbacks(monitor)
-        handler.post(monitor)
+        workerHandler.removeCallbacks(monitor)
+        workerHandler.post(monitor)
         return START_STICKY
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(monitor)
+        if (::workerHandler.isInitialized) workerHandler.removeCallbacksAndMessages(null)
+        if (::worker.isInitialized) worker.quitSafely()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(ACTIVE_PROFILE_ID).apply()
         super.onDestroy()
     }
 
@@ -72,7 +86,10 @@ class ScreenTimeMonitorService : Service() {
 
     companion object {
         const val EXTRA_PROFILE_ID = "screen_time_profile_id"
+        private const val PREFS = "rudra_screen_time_service"
+        private const val ACTIVE_PROFILE_ID = "active_profile_id"
         private const val CHANNEL_ID = "rudra_child_screen_time"
         private const val NOTIFICATION_ID = 4107
+        private const val CHECK_INTERVAL_MS = 30_000L
     }
 }
