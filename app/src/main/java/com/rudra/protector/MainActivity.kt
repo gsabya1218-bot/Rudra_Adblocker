@@ -145,6 +145,55 @@ class MainActivity : Activity() {
             }.setNegativeButton("Close", null).show()
     }
 
+
+    private fun manageScreenTime(profile: ChildProfile) {
+        if (!ScreenTimeController.hasUsageAccess(this)) {
+            AlertDialog.Builder(this).setTitle("Allow usage access")
+                .setMessage("Android Usage Access lets Rudra read daily foreground-use totals on this device. The data stays on this phone. Enable Rudra in the Usage Access settings, then return here.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Open settings") { _, _ -> ScreenTimeController.openUsageAccessSettings(this) }
+                .show()
+            return
+        }
+        val packages = profile.approvedPackages.sorted()
+        if (packages.isEmpty()) {
+            AlertDialog.Builder(this).setMessage("Add approved apps first, then set a daily limit for each app.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val labels = packages.map { pkg ->
+            val label = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }
+            catch (_: Exception) { pkg }
+            val used = ScreenTimeController.usageMinutesToday(this, pkg)
+            val limit = ScreenTimeController.dailyLimit(this, profile.id, pkg)
+            "$label — used $used min" + (limit?.let { " / limit $it min" } ?: " / no limit")
+        }
+        AlertDialog.Builder(this).setTitle("Daily limits: ${profile.name}")
+            .setItems(labels.toTypedArray()) { _, which ->
+                val pkg = packages[which]
+                val current = ScreenTimeController.dailyLimit(this, profile.id, pkg)
+                val field = EditText(this).apply {
+                    hint = "Minutes per day (0 = no limit)"
+                    inputType = InputType.TYPE_CLASS_NUMBER
+                    setText(current?.toString() ?: "0")
+                }
+                AlertDialog.Builder(this).setTitle("Set daily limit")
+                    .setMessage("Limits are enforced by Android only when Rudra is enrolled as Device Owner. Otherwise, this screen provides usage reporting only.")
+                    .setView(field).setNegativeButton("Cancel", null)
+                    .setPositiveButton("Save") { _, _ ->
+                        val minutes = field.text.toString().toIntOrNull()
+                        if (minutes == null || minutes !in 0..720) {
+                            AlertDialog.Builder(this).setMessage("Enter a number from 0 to 720.")
+                                .setPositiveButton("OK", null).show()
+                        } else {
+                            ScreenTimeController.setDailyLimit(this, profile.id, pkg, minutes.takeIf { it > 0 })
+                            manageScreenTime(profile)
+                        }
+                    }.show()
+            }
+            .setNegativeButton("Close", null).show()
+    }
+
     private fun createChildProfile() {
         val field = EditText(this).apply {
             hint = "Child's first name or nickname"
