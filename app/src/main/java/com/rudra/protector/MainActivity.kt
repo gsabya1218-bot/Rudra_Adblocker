@@ -40,7 +40,7 @@ class MainActivity : Activity() {
         root.addView(action, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
         root.addView(Button(this).apply { text = "Manage allowed domains"; setOnClickListener { manageAllowlist() } },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
-        root.addView(Button(this).apply { text = "How it works & privacy"; setOnClickListener { showPrivacyDetails() } },
+        root.addView(Button(this).apply { text = "Parent & Child Mode"; setOnClickListener { openFamilyControls() } },\n            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })\n        root.addView(Button(this).apply { text = "How it works & privacy"; setOnClickListener { showPrivacyDetails() } },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
         root.addView(Button(this).apply { text = "Scan visible apps"; setOnClickListener { showAppScan() } },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
@@ -57,6 +57,136 @@ class MainActivity : Activity() {
         root.addView(Button(this).apply { text = "Uninstall Rudra"; setOnClickListener { confirmUninstall() } },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14 })
         setContentView(root); refresh()
+    }
+
+
+    private fun openFamilyControls() {
+        if (!ChildProfileStore.hasParentPin(this)) {
+            showSetParentPin()
+            return
+        }
+        val field = EditText(this).apply {
+            hint = "6-digit parent PIN"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this).setTitle("Parent verification")
+            .setMessage("Enter your PIN to manage child profiles and approved apps.")
+            .setView(field).setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue") { _, _ ->
+                if (ChildProfileStore.verifyParentPin(this, field.text.toString().toCharArray())) {
+                    showFamilyManager()
+                } else {
+                    AlertDialog.Builder(this).setMessage("Incorrect PIN.").setPositiveButton("OK", null).show()
+                }
+            }.show()
+    }
+
+    private fun showSetParentPin() {
+        val first = EditText(this).apply {
+            hint = "Create a 6-digit PIN"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val second = EditText(this).apply {
+            hint = "Confirm PIN"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 8, 32, 0)
+            addView(first)
+            addView(second)
+        }
+        AlertDialog.Builder(this).setTitle("Create parent PIN")
+            .setMessage("Use a PIN of at least 6 digits. Keep it private from children.")
+            .setView(layout).setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val a = first.text.toString()
+                val b = second.text.toString()
+                if (a.length < 6 || a != b || a.any { !it.isDigit() } ||
+                    !ChildProfileStore.setParentPin(this, a.toCharArray())) {
+                    AlertDialog.Builder(this).setMessage("PINs must match and contain at least 6 digits.")
+                        .setPositiveButton("OK", null).show()
+                } else {
+                    showFamilyManager()
+                }
+            }.show()
+    }
+
+    private fun showFamilyManager() {
+        val profiles = ChildProfileStore.profiles(this)
+        val options = mutableListOf("Add a child profile")
+        profiles.forEach {
+            options.add("Choose approved apps — ${it.name}")
+            options.add("Start Child Mode — ${it.name}")
+            options.add("Delete profile — ${it.name}")
+        }
+        AlertDialog.Builder(this).setTitle("Family controls")
+            .setItems(options.toTypedArray()) { _, which ->
+                if (which == 0) createChildProfile()
+                else {
+                    val index = (which - 1) / 3
+                    val action = (which - 1) % 3
+                    val selected = profiles.getOrNull(index) ?: return@setItems
+                    when (action) {
+                        0 -> chooseApprovedApps(selected)
+                        1 -> startActivity(Intent(this, ChildModeActivity::class.java)
+                            .putExtra(ChildModeActivity.EXTRA_PROFILE_ID, selected.id))
+                        2 -> AlertDialog.Builder(this).setTitle("Delete ${selected.name}?")
+                            .setMessage("This removes this child's local profile and approved-app list.")
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Delete") { _, _ ->
+                                ChildProfileStore.delete(this, selected.id)
+                                showFamilyManager()
+                            }.show()
+                    }
+                }
+            }.setNegativeButton("Close", null).show()
+    }
+
+    private fun createChildProfile() {
+        val field = EditText(this).apply {
+            hint = "Child's first name or nickname"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this).setTitle("Add child profile")
+            .setMessage("This profile is designed for children aged 3–5. Avoid entering a full legal name.")
+            .setView(field).setNegativeButton("Cancel", null)
+            .setPositiveButton("Create") { _, _ ->
+                val name = field.text.toString().trim()
+                if (name.isBlank() || name.length > 24) {
+                    AlertDialog.Builder(this).setMessage("Enter a nickname up to 24 characters.")
+                        .setPositiveButton("OK", null).show()
+                } else {
+                    ChildProfileStore.create(this, name)
+                    showFamilyManager()
+                }
+            }.show()
+    }
+
+    private fun chooseApprovedApps(profile: ChildProfile) {
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = packageManager.queryIntentActivities(launcherIntent, 0)
+            .map { it.activityInfo.packageName }
+            .filter { it != packageName && it != "${packageName}.debug" }
+            .distinct().sortedBy { packageName ->
+                try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString().lowercase() }
+                catch (_: Exception) { packageName }
+            }
+        val labels = apps.map { packageName ->
+            try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString() }
+            catch (_: Exception) { packageName }
+        }
+        val checked = BooleanArray(apps.size) { apps[it] in profile.approvedPackages }
+        AlertDialog.Builder(this).setTitle("Approved apps for ${profile.name}")
+            .setMessage("Select only apps you are comfortable letting a 3–5-year-old open. App approval does not make an app's content child-safe.")
+            .setMultiChoiceItems(labels.toTypedArray(), checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                ChildProfileStore.updateApprovedApps(this, profile.id,
+                    apps.indices.filter { checked[it] }.map { apps[it] }.toSet())
+                showFamilyManager()
+            }.show()
     }
 
     private fun manageAllowlist() {
@@ -82,7 +212,7 @@ class MainActivity : Activity() {
         val field = EditText(this).apply {
             hint = "example.com"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            singleLine = true
+            setSingleLine(true)
         }
         AlertDialog.Builder(this).setTitle("Allow a domain")
             .setMessage("The domain and its subdomains will bypass Rudra's blocklist. Use only a domain you trust.")
