@@ -19,6 +19,10 @@ adb shell dpm set-device-owner com.rudra.protector/.RudraDeviceAdminReceiver
 
 The command is for a dedicated test device. For production deployments, use Android Enterprise fully managed device provisioning (QR/NFC/zero-touch) and validate the provisioning payload for the target Android version and OEM.
 
+## Unenrollment and factory-reset warning
+
+Exiting Child Mode does not remove Rudra as Device Owner; it only ends the child session and restores packages suspended by Rudra. Android's `clearDeviceOwnerApp()` API is deprecated and documented as testing-only. Android recommends a factory reset rather than using that API to remove a Device Owner, because policy cleanup is best-effort. Do not enroll a personal phone unless the owner accepts the provisioning and unenrollment consequences. The production product should target dedicated or intentionally managed devices and provide clear pre-enrollment warnings.
+
 ## Parent recovery
 
 1. Return from the approved app to Rudra's Child Mode screen.
@@ -33,7 +37,7 @@ The parent must grant Android Usage Access in Settings. Rudra reads today's fore
 
 ## Required real-device QA
 
-Test on Android 9, 12, 13, 14 and 15 where available, plus at least one Samsung and one Motorola device:
+Test on Android 9, 12, 13, 14, 15 and 16 where available, plus at least one Samsung and one Motorola device:
 
 - Provisioning success and failure, reboot, update, app reinstall, and device-owner status.
 - Child launch, approved-app switching, Back behavior, Home/Recents/notification shade restrictions.
