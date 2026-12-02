@@ -60,11 +60,14 @@ object ScreenTimeController {
         } catch (_: Exception) { 0L }
     }
 
+    fun hasReachedLimit(usedMillis: Long, limitMinutes: Int): Boolean =
+        limitMinutes > 0 && usedMillis >= limitMinutes.toLong() * 60_000L
+
     fun enforce(context: Context, profile: ChildProfile): List<String> {
         if (!ManagedModeController.isDeviceOwner(context) || !hasUsageAccess(context)) return emptyList()
         val limits = limits(context, profile)
         val exceeded = limits.filter { (pkg, minutes) ->
-            usageTodayMillis(context, pkg) >= minutes * 60_000L
+            hasReachedLimit(usageTodayMillis(context, pkg), minutes)
         }.keys
         val p = prefs(context)
         val previous = p.getStringSet(suspendedKey(profile.id), emptySet())?.toMutableSet() ?: mutableSetOf()
