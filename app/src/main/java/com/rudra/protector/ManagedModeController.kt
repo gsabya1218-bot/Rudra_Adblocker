@@ -48,13 +48,20 @@ object ManagedModeController {
         }
     }
 
-    fun launchApprovedApp(activity: Activity, intent: Intent) {
-        if (isDeviceOwner(activity)) {
-            val options = ActivityOptions.makeBasic()
-            options.setLockTaskEnabled(true)
-            activity.startActivity(intent, options.toBundle())
-        } else {
-            activity.startActivity(intent)
+    fun launchApprovedApp(activity: Activity, intent: Intent): Boolean {
+        return try {
+            if (isDeviceOwner(activity)) {
+                val options = ActivityOptions.makeBasic()
+                options.setLockTaskEnabled(true)
+                activity.startActivity(intent, options.toBundle())
+            } else {
+                activity.startActivity(intent)
+            }
+            true
+        } catch (_: SecurityException) {
+            false
+        } catch (_: android.content.ActivityNotFoundException) {
+            false
         }
     }
 
