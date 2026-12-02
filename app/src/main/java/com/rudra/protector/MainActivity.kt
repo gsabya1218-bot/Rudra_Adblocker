@@ -179,7 +179,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle("Family controls")
             .setMessage(if (ManagedModeController.isDeviceOwner(this))
                 "Managed device: Android lock-task restrictions are available."
-            else "Standard mode: the child launcher is not a device-wide lock. Full restrictions require Rudra to be enrolled as Device Owner during device provisioning.")
+            else "Standard mode: the child launcher is not a device-wide lock. Full restrictions require Rudra to be enrolled as Device Owner during device provisioning. This usually requires a clean setup or factory reset, and removing Device Owner management may require another factory reset.")
             .setItems(options.toTypedArray()) { _, which ->
                 if (which == 0) createChildProfile()
                 else {
