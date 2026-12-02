@@ -68,17 +68,19 @@ class MainActivity : Activity() {
             return
         }
         val field = EditText(this).apply {
-            hint = "6-digit parent PIN"
+            hint = "Parent PIN"
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
         }
         AlertDialog.Builder(this).setTitle("Parent verification")
             .setMessage("Enter your PIN to manage child profiles and approved apps.")
             .setView(field).setNegativeButton("Cancel", null)
+            .setNeutralButton("Forgot PIN?") { _, _ -> recoverParentPin() }
             .setPositiveButton("Continue") { _, _ ->
                 if (ChildProfileStore.verifyParentPin(this, field.text.toString().toCharArray())) {
                     showFamilyManager()
                 } else {
-                    AlertDialog.Builder(this).setMessage("Incorrect PIN.").setPositiveButton("OK", null).show()
+                    AlertDialog.Builder(this).setMessage("Incorrect PIN.")
+                        .setPositiveButton("OK", null).show()
                 }
             }.show()
     }
@@ -99,17 +101,68 @@ class MainActivity : Activity() {
             addView(second)
         }
         AlertDialog.Builder(this).setTitle("Create parent PIN")
-            .setMessage("Use a PIN of at least 6 digits. Keep it private from children.")
+            .setMessage("Use at least 6 digits. You will receive a one-time recovery code; save it safely.")
             .setView(layout).setNegativeButton("Cancel", null)
             .setPositiveButton("Save") { _, _ ->
                 val a = first.text.toString()
                 val b = second.text.toString()
-                if (a.length < 6 || a != b || a.any { !it.isDigit() } ||
-                    false) {
+                if (a.length < 6 || a != b || a.any { !it.isDigit() }) {
                     AlertDialog.Builder(this).setMessage("PINs must match and contain at least 6 digits.")
                         .setPositiveButton("OK", null).show()
                 } else {
-                    showFamilyManager()
+                    val recovery = ChildProfileStore.setParentPinAndCreateRecovery(this, a.toCharArray())
+                    if (recovery == null) {
+                        AlertDialog.Builder(this).setMessage("Could not save the parent PIN. Please try again.")
+                            .setPositiveButton("OK", null).show()
+                    } else {
+                        AlertDialog.Builder(this).setTitle("Save your recovery code")
+                            .setMessage("Write this 12-digit code down. It is shown only once and can reset the parent PIN:\\n\\n$recovery")
+                            .setPositiveButton("I saved it") { _, _ -> showFamilyManager() }.show()
+                    }
+                }
+            }.show()
+    }
+
+    private fun recoverParentPin() {
+        val code = EditText(this).apply {
+            hint = "12-digit recovery code"
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }
+        val first = EditText(this).apply {
+            hint = "New parent PIN"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val second = EditText(this).apply {
+            hint = "Confirm new PIN"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 8, 32, 0)
+            addView(code)
+            addView(first)
+            addView(second)
+        }
+        AlertDialog.Builder(this).setTitle("Recover parent access")
+            .setMessage("Enter your saved recovery code and choose a new PIN.")
+            .setView(layout).setNegativeButton("Cancel", null)
+            .setPositiveButton("Reset PIN") { _, _ ->
+                val newPin = first.text.toString()
+                if (newPin.length < 6 || newPin != second.text.toString() || newPin.any { !it.isDigit() }) {
+                    AlertDialog.Builder(this).setMessage("The new PINs must match and contain at least 6 digits.")
+                        .setPositiveButton("OK", null).show()
+                } else {
+                    val nextCode = ChildProfileStore.resetParentPinWithRecovery(
+                        this, code.text.toString().toCharArray(), newPin.toCharArray()
+                    )
+                    if (nextCode == null) {
+                        AlertDialog.Builder(this).setMessage("The recovery code was not accepted.")
+                            .setPositiveButton("OK", null).show()
+                    } else {
+                        AlertDialog.Builder(this).setTitle("New recovery code")
+                            .setMessage("Your PIN was reset. Save this new code; the old code no longer works:\\n\\n$nextCode")
+                            .setPositiveButton("Continue") { _, _ -> showFamilyManager() }.show()
+                    }
                 }
             }.show()
     }
@@ -119,24 +172,30 @@ class MainActivity : Activity() {
         val options = mutableListOf("Add a child profile")
         profiles.forEach {
             options.add("Choose approved apps — ${it.name}")
+            options.add("Set daily screen-time limits — ${it.name}")
             options.add("Start Child Mode — ${it.name}")
             options.add("Delete profile — ${it.name}")
         }
         AlertDialog.Builder(this).setTitle("Family controls")
+            .setMessage(if (ManagedModeController.isDeviceOwner(this))
+                "Managed device: Android lock-task restrictions are available."
+            else "Standard mode: the child launcher is not a device-wide lock. Full restrictions require Rudra to be enrolled as Device Owner during device provisioning.")
             .setItems(options.toTypedArray()) { _, which ->
                 if (which == 0) createChildProfile()
                 else {
-                    val index = (which - 1) / 3
-                    val action = (which - 1) % 3
+                    val index = (which - 1) / 4
+                    val action = (which - 1) % 4
                     val selected = profiles.getOrNull(index) ?: return@setItems
                     when (action) {
                         0 -> chooseApprovedApps(selected)
-                        1 -> startActivity(Intent(this, ChildModeActivity::class.java)
+                        1 -> manageScreenTime(selected)
+                        2 -> startActivity(Intent(this, ChildModeActivity::class.java)
                             .putExtra(ChildModeActivity.EXTRA_PROFILE_ID, selected.id))
-                        2 -> AlertDialog.Builder(this).setTitle("Delete ${selected.name}?")
-                            .setMessage("This removes this child's local profile and approved-app list.")
+                        3 -> AlertDialog.Builder(this).setTitle("Delete ${selected.name}?")
+                            .setMessage("This removes the child's local profile and restores apps suspended by its screen-time policy.")
                             .setNegativeButton("Cancel", null)
                             .setPositiveButton("Delete") { _, _ ->
+                                ScreenTimeController.clearProfile(this, selected.id)
                                 ChildProfileStore.delete(this, selected.id)
                                 showFamilyManager()
                             }.show()
@@ -144,7 +203,6 @@ class MainActivity : Activity() {
                 }
             }.setNegativeButton("Close", null).show()
     }
-
 
     private fun manageScreenTime(profile: ChildProfile) {
         if (!ScreenTimeController.hasUsageAccess(this)) {
