@@ -31,9 +31,11 @@ class ChildModeActivity : Activity() {
         }
         if (ManagedModeController.isDeviceOwner(this)) {
             ManagedModeController.startLockTask(this, selected)
-            val monitor = Intent(this, ScreenTimeMonitorService::class.java)
-                .putExtra(ScreenTimeMonitorService.EXTRA_PROFILE_ID, selected.id)
-            if (Build.VERSION.SDK_INT >= 26) startForegroundService(monitor) else startService(monitor)
+            if (ScreenTimeController.hasUsageAccess(this) && ScreenTimeController.limits(this, selected).isNotEmpty()) {
+                val monitor = Intent(this, ScreenTimeMonitorService::class.java)
+                    .putExtra(ScreenTimeMonitorService.EXTRA_PROFILE_ID, selected.id)
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(monitor) else startService(monitor)
+            }
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -48,7 +50,11 @@ class ChildModeActivity : Activity() {
             gravity = android.view.Gravity.CENTER
         })
         root.addView(TextView(this).apply {
-            text = if (ManagedModeController.isDeviceOwner(this@ChildModeActivity)) "Managed child session is active. Parent PIN is required to exit." else "Choose one of your approved activities. This phone is not enrolled for device-wide restrictions."
+            text = when {
+                !ManagedModeController.isDeviceOwner(this@ChildModeActivity) -> "Choose one of your approved activities. This phone is not enrolled for device-wide restrictions."
+                ScreenTimeController.limits(this@ChildModeActivity, selected).isNotEmpty() && !ScreenTimeController.hasUsageAccess(this@ChildModeActivity) -> "Managed session active, but screen-time monitoring needs Usage Access. Ask a parent to enable it."
+                else -> "Managed child session is active. Parent PIN is required to exit."
+            }
             textSize = 17f
             setTextColor(0xFF43536A.toInt())
             gravity = android.view.Gravity.CENTER
