@@ -21,7 +21,7 @@ object ChildProfileStore {
     private const val PREFS = "rudra_child_mode"
     private const val PROFILES = "profiles"
     private const val PIN_SALT = "parent_pin_salt"
-    private const val PIN_HASH = "parent_pin_hash"
+    private const val PIN_HASH = "parent_pin_hash"\n    private const val RECOVERY_SALT = "parent_recovery_salt"\n    private const val RECOVERY_HASH = "parent_recovery_hash"
     private const val PIN_ITERATIONS = 120_000
     private const val PIN_BITS = 256
 
@@ -90,6 +90,55 @@ object ChildProfileStore {
         } finally {
             pin.fill('\u0000')
         }
+    }
+
+
+    fun setParentPinAndCreateRecovery(context: Context, pin: CharArray): String? {
+        if (pin.size < 6 || pin.any { !it.isDigit() }) {
+            pin.fill('\\u0000')
+            return null
+        }
+        val code = newRecoveryCode()
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        if (!setParentPin(context, pin)) return null
+        val hash = derive(code.toCharArray(), salt)
+        prefs(context).edit()
+            .putString(RECOVERY_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
+            .putString(RECOVERY_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
+            .apply()
+        return code
+    }
+
+    fun resetParentPinWithRecovery(context: Context, recoveryCode: CharArray, newPin: CharArray): String? {
+        try {
+            if (newPin.size < 6 || newPin.any { !it.isDigit() }) return null
+            val p = prefs(context)
+            val saltText = p.getString(RECOVERY_SALT, null) ?: return null
+            val hashText = p.getString(RECOVERY_HASH, null) ?: return null
+            val salt = Base64.decode(saltText, Base64.NO_WRAP)
+            val expected = Base64.decode(hashText, Base64.NO_WRAP)
+            val actual = derive(recoveryCode, salt)
+            if (!MessageDigest.isEqual(expected, actual)) return null
+            val newCode = newRecoveryCode()
+            val newSalt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+            if (!setParentPin(context, newPin)) return null
+            val newHash = derive(newCode.toCharArray(), newSalt)
+            p.edit()
+                .putString(RECOVERY_SALT, Base64.encodeToString(newSalt, Base64.NO_WRAP))
+                .putString(RECOVERY_HASH, Base64.encodeToString(newHash, Base64.NO_WRAP))
+                .apply()
+            return newCode
+        } catch (_: Exception) {
+            return null
+        } finally {
+            recoveryCode.fill('\\u0000')
+            newPin.fill('\\u0000')
+        }
+    }
+
+    private fun newRecoveryCode(): String {
+        val random = SecureRandom()
+        return buildString { repeat(12) { append(random.nextInt(10)) } }
     }
 
     fun verifyParentPin(context: Context, pin: CharArray): Boolean {
