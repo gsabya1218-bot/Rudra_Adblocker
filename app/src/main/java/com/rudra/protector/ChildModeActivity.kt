@@ -11,7 +11,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 
-class ChildModeActivity : Activity() {
+class ChildModeActivity : Activity() {\n    private var managedSession = false
     private fun profile() = ChildProfileStore.profiles(this)
         .firstOrNull { it.id == intent.getStringExtra(EXTRA_PROFILE_ID) }
 
@@ -98,6 +98,15 @@ class ChildModeActivity : Activity() {
             setOnClickListener { requestParentExit() }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 26 })
         setContentView(root)
+    }
+
+
+    private fun launchApproved(intent: Intent, label: String) {
+        if (!ManagedModeController.launchApprovedApp(this, intent)) {
+            AlertDialog.Builder(this).setTitle("App could not be opened")
+                .setMessage("$label is no longer available or is not permitted by the managed-device policy. Ask a parent to review the approved-app list.")
+                .setPositiveButton("OK", null).show()
+        }
     }
 
     private fun requestParentExit() {
