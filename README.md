@@ -6,7 +6,8 @@ Rudra is an Android 9+ local DNS-filtering app for people who want a simple, tra
 
 - Uses Android's user-approved VPN permission to create a local DNS filtering interface.
 - Sends allowed DNS queries to Cloudflare DNS over HTTPS (1.1.1.1).
-- Keeps the app-install and permission-review event history on the device.
+- Lets users add and remove custom allowed domains. An allowed domain and its subdomains bypass the local blocklist.
+- Keeps the app-install and permission-review event history and custom allowed-domain list on the device.
 - Offers a basic review of visible launchable apps and selected risky permissions.
 - Lets the user start and stop protection at any time.
 
@@ -14,12 +15,13 @@ Rudra is an Android 9+ local DNS-filtering app for people who want a simple, tra
 
 - It is not a full-device remote VPN, antivirus, malware scanner, banking shield, or exploit blocker.
 - It cannot guarantee that all ads are blocked. Ads delivered from the same domains as app content, hard-coded IP addresses, encrypted DNS, IPv6 paths, or other unsupported transports may bypass filtering.
+- The current packet engine processes IPv4 UDP DNS only. IPv6, DNS-over-TCP, DNS-over-TLS, and app-specific encrypted DNS interception are not supported.
 - Some games rely on ad networks for rewarded content. Filtering may affect rewards, login, or game features; stop Rudra if a feature breaks.
 - The app scan is permission screening, not malware detection, and checks visible launchable apps rather than every installed package.
 
 ## DNS and privacy
 
-Rudra does not operate a Rudra remote VPN server. Allowed DNS requests are forwarded to Cloudflare DNS over HTTPS. Cloudflare's resolver privacy policy applies to those requests. Rudra's event history is stored locally; the app does not upload it to a Rudra server.
+Rudra does not operate a Rudra remote VPN server. Allowed DNS requests are forwarded to Cloudflare DNS over HTTPS. Cloudflare's resolver privacy policy applies to those requests. Rudra's event history and custom allowlist are stored locally; the app does not upload them to a Rudra server.
 
 See [PRIVACY.md](PRIVACY.md).
 
