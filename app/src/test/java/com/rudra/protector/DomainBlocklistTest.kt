@@ -26,4 +26,26 @@ class DomainBlocklistTest {
         assertFalse(DomainBlocklist.isBlocked("game.example.com"))
         assertFalse(DomainBlocklist.isBlocked("unity3d.com"))
     }
+
+    @Test fun allowlistOverridesBlocklistForExactDomainAndSubdomains() {
+        val allowlist = setOf("doubleclick.net")
+        assertFalse(DomainBlocklist.isBlocked("doubleclick.net", allowlist))
+        assertFalse(DomainBlocklist.isBlocked("ads.doubleclick.net", allowlist))
+        assertTrue(DomainBlocklist.isBlocked("ads.applovin.com", allowlist))
+    }
+
+    @Test fun allowlistDoesNotMatchLookalikeDomains() {
+        val allowlist = setOf("example.com")
+        assertTrue(DomainBlocklist.isBlocked("ads.doubleclick.net", allowlist))
+        assertFalse(DomainBlocklist.isBlocked("example.com.evil.test", allowlist))
+    }
+
+    @Test fun validatesCustomDomains() {
+        assertTrue(DomainBlocklist.isValidCustomDomain("game.example.com"))
+        assertTrue(DomainBlocklist.isValidCustomDomain("EXAMPLE.COM."))
+        assertFalse(DomainBlocklist.isValidCustomDomain("*.example.com"))
+        assertFalse(DomainBlocklist.isValidCustomDomain("https://example.com"))
+        assertFalse(DomainBlocklist.isValidCustomDomain("localhost"))
+        assertFalse(DomainBlocklist.isValidCustomDomain(""))
+    }
 }
