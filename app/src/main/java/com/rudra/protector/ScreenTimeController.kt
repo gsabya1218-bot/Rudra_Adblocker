@@ -89,11 +89,11 @@ object ScreenTimeController {
         return exceeded.toList()
     }
 
-    fun clearProfile(context: Context, profileId: String) {
-        val previous = prefs(context).getStringSet(suspendedKey(profileId), emptySet())?.toSet() ?: emptySet()
+    fun clearProfile(context: Context, profile: ChildProfile) {
+        val previous = prefs(context).getStringSet(suspendedKey(profile.id), emptySet())?.toSet() ?: emptySet()
         ManagedModeController.clearSuspendedPackages(context, previous)
-        val editor = prefs(context).edit().remove(suspendedKey(profileId))
-        previous.forEach { editor.remove(key(profileId, it)) }
+        val editor = prefs(context).edit().remove(suspendedKey(profile.id))
+        profile.approvedPackages.forEach { editor.remove(key(profile.id, it)) }
         editor.apply()
     }
 
