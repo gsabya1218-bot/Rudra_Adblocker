@@ -5,8 +5,10 @@ import android.content.Intent
 import android.net.VpnService
 import android.net.Uri
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -36,6 +38,8 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
         action = Button(this).apply { text = "Start protection"; setOnClickListener { toggle() } }
         root.addView(action, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
+        root.addView(Button(this).apply { text = "Manage allowed domains"; setOnClickListener { manageAllowlist() } },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
         root.addView(Button(this).apply { text = "How it works & privacy"; setOnClickListener { showPrivacyDetails() } },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
         root.addView(Button(this).apply { text = "Scan visible apps"; setOnClickListener { showAppScan() } },
@@ -55,9 +59,58 @@ class MainActivity : Activity() {
         setContentView(root); refresh()
     }
 
+    private fun manageAllowlist() {
+        val domains = prefs.getStringSet("dns_allowlist", emptySet())?.toMutableSet() ?: mutableSetOf()
+        val choices = mutableListOf("Add a domain…")
+        choices.addAll(domains.sorted().map { "Remove: $it" })
+        AlertDialog.Builder(this).setTitle("Allowed domains")
+            .setItems(choices.toTypedArray()) { _, which ->
+                if (which == 0) promptAddDomain()
+                else {
+                    val domain = domains.sorted()[which - 1]
+                    val updated = prefs.getStringSet("dns_allowlist", emptySet())?.toMutableSet() ?: mutableSetOf()
+                    updated.remove(domain)
+                    prefs.edit().putStringSet("dns_allowlist", updated).apply()
+                    manageAllowlist()
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun promptAddDomain() {
+        val field = EditText(this).apply {
+            hint = "example.com"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            singleLine = true
+        }
+        AlertDialog.Builder(this).setTitle("Allow a domain")
+            .setMessage("The domain and its subdomains will bypass Rudra's blocklist. Use only a domain you trust.")
+            .setView(field)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Add", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val domain = DomainBlocklist.normalize(field.text.toString())
+                        if (!DomainBlocklist.isValidCustomDomain(domain)) {
+                            field.error = "Enter a valid domain, such as game.example.com"
+                            return@setOnClickListener
+                        }
+                        val updated = prefs.getStringSet("dns_allowlist", emptySet())?.toMutableSet() ?: mutableSetOf()
+                        updated.add(domain)
+                        prefs.edit().putStringSet("dns_allowlist", updated).apply()
+                        dialog.dismiss()
+                        manageAllowlist()
+                    }
+                }
+                dialog.show()
+            }
+    }
+
     private fun showPrivacyDetails() {
         AlertDialog.Builder(this).setTitle("How Rudra handles DNS")
-            .setMessage("Rudra creates a local Android VPN interface to receive DNS requests. Requests for domains not on its local blocklist are forwarded to Cloudflare DNS over HTTPS (1.1.1.1). Rudra does not operate a remote VPN server and does not route your general web traffic through Rudra.\n\nRudra's app-install and permission-review history is stored locally on this phone. Rudra does not send that history to a Rudra server. Cloudflare processes DNS requests under its own privacy policy.\n\nFiltering is limited: some ads use encrypted or hard-coded connections, and some games use ad services for rewards. If a game feature breaks, stop protection and retry.")
+            .setMessage("Rudra creates a local Android VPN interface to receive DNS requests. Requests for domains not on its local blocklist are forwarded to Cloudflare DNS over HTTPS (1.1.1.1). Rudra does not operate a remote VPN server and does not route your general web traffic through Rudra.\n\nRudra's app-install and permission-review history and your custom allowed-domain list are stored locally on this phone. Rudra does not send that history or list to a Rudra server. Cloudflare processes DNS requests under its own privacy policy.\n\nFiltering is limited: some ads use encrypted or hard-coded connections, and some games use ad services for rewards. If a game feature breaks, stop protection and retry.")
             .setPositiveButton("Close", null).show()
     }
 
@@ -88,6 +141,8 @@ class MainActivity : Activity() {
     private fun runQuickTest() {
         val checks = listOf(
             DomainBlocklist.isBlocked("ads.doubleclick.net") && !DomainBlocklist.isBlocked("example.com"),
+            !DomainBlocklist.isBlocked("ads.doubleclick.net", setOf("doubleclick.net")),
+            DomainBlocklist.isValidCustomDomain("game.example.com"),
             AppSecurityAudit.selfTest()
         )
         val passed = checks.count { it }
