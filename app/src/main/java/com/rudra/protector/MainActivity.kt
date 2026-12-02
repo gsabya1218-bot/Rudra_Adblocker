@@ -116,7 +116,7 @@ class MainActivity : Activity() {
                             .setPositiveButton("OK", null).show()
                     } else {
                         AlertDialog.Builder(this).setTitle("Save your recovery code")
-                            .setMessage("Write this 12-digit code down. It is shown only once and can reset the parent PIN:\\n\\n$recovery")
+                            .setMessage("Write this 12-digit code down. It is shown only once and can reset the parent PIN:\n\n$recovery")
                             .setPositiveButton("I saved it") { _, _ -> showFamilyManager() }.show()
                     }
                 }
@@ -160,7 +160,7 @@ class MainActivity : Activity() {
                             .setPositiveButton("OK", null).show()
                     } else {
                         AlertDialog.Builder(this).setTitle("New recovery code")
-                            .setMessage("Your PIN was reset. Save this new code; the old code no longer works:\\n\\n$nextCode")
+                            .setMessage("Your PIN was reset. Save this new code; the old code no longer works:\n\n$nextCode")
                             .setPositiveButton("Continue") { _, _ -> showFamilyManager() }.show()
                     }
                 }
@@ -361,7 +361,7 @@ class MainActivity : Activity() {
 
     private fun showPrivacyDetails() {
         AlertDialog.Builder(this).setTitle("How Rudra handles DNS")
-            .setMessage("Rudra creates a local Android VPN interface to receive DNS requests. Requests for domains not on its local blocklist are forwarded to Cloudflare DNS over HTTPS (1.1.1.1). Rudra does not operate a remote VPN server and does not route your general web traffic through Rudra.\\n\\nRudra's app-install and permission-review history and your custom allowed-domain list are stored locally on this phone. Rudra does not send that history or list to a Rudra server. Cloudflare processes DNS requests under its own privacy policy.\\n\\nFiltering is limited: some ads use encrypted or hard-coded connections, and some games use ad services for rewards. If a game feature breaks, stop protection and retry.")
+            .setMessage("Rudra creates a local Android VPN interface to receive DNS requests. Requests for domains not on its local blocklist are forwarded to Cloudflare DNS over HTTPS (1.1.1.1). Rudra does not operate a remote VPN server and does not route your general web traffic through Rudra.\n\nRudra's app-install and permission-review history and your custom allowed-domain list are stored locally on this phone. Rudra does not send that history or list to a Rudra server. Cloudflare processes DNS requests under its own privacy policy.\n\nFiltering is limited: some ads use encrypted or hard-coded connections, and some games use ad services for rewards. If a game feature breaks, stop protection and retry.")
             .setPositiveButton("Close", null).show()
     }
 
@@ -369,15 +369,15 @@ class MainActivity : Activity() {
         val reports = AppSecurityAudit.scanInstalledApps(this)
         val flagged = reports.filter { it.level != AppSecurityAudit.Level.LOW }
         val body = buildString {
-            append("Checked ").append(reports.size).append(" visible launchable apps.\\n")
-            append("Apps needing review: ").append(flagged.size).append("\\n\\n")
+            append("Checked ").append(reports.size).append(" visible launchable apps.\n")
+            append("Apps needing review: ").append(flagged.size).append("\n\n")
             flagged.take(18).forEach { report ->
-                append(report.appName).append(" — ").append(report.level.name).append("\\n")
-                report.reasons.forEach { reason -> append(" • ").append(reason).append("\\n") }
-                append("\\n")
+                append(report.appName).append(" — ").append(report.level.name).append("\n")
+                report.reasons.forEach { reason -> append(" • ").append(reason).append("\n") }
+                append("\n")
             }
             if (flagged.isEmpty()) append("No high-risk permission combinations were identified in the apps visible to this scan.")
-            append("\\nThis is permission screening only. It cannot prove an app is safe or detect all malware.")
+            append("\nThis is permission screening only. It cannot prove an app is safe or detect all malware.")
         }
         AlertDialog.Builder(this).setTitle("Visible app permission review").setMessage(body).setPositiveButton("OK", null).show()
     }
@@ -385,7 +385,7 @@ class MainActivity : Activity() {
     private fun showEvents() {
         val events = AppSecurityAudit.readEvents(this)
         val body = if (events.isEmpty()) "No app-install or scan events recorded yet." else
-            events.joinToString("\\n\\n") { e -> e.time + "\\n" + e.appName + ": " + e.level + "\\n" + e.reasons.joinToString("; ") }
+            events.joinToString("\n\n") { e -> e.time + "\n" + e.appName + ": " + e.level + "\n" + e.reasons.joinToString("; ") }
         AlertDialog.Builder(this).setTitle("Local security history").setMessage(body).setPositiveButton("OK", null).show()
     }
 
@@ -397,9 +397,9 @@ class MainActivity : Activity() {
             AppSecurityAudit.selfTest()
         )
         val passed = checks.count { it }
-        testResult.text = passed.toString() + "/" + checks.size + " local checks passed\\n" +
+        testResult.text = passed.toString() + "/" + checks.size + " local checks passed\n" +
             (if (RudraVpnService.isRunning) "VPN: active" else "VPN: off") +
-            "\\nThis does not replace real-device testing."
+            "\nThis does not replace real-device testing."
         testResult.setTextColor(if (passed == checks.size) 0xFF61C89A.toInt() else 0xFFFFB36B.toInt())
     }
 
