@@ -189,8 +189,20 @@ class MainActivity : Activity() {
                     when (action) {
                         0 -> chooseApprovedApps(selected)
                         1 -> manageScreenTime(selected)
-                        2 -> startActivity(Intent(this, ChildModeActivity::class.java)
-                            .putExtra(ChildModeActivity.EXTRA_PROFILE_ID, selected.id))
+                        2 -> {
+                            if (ManagedModeController.isDeviceOwner(this) &&
+                                ScreenTimeController.limits(this, selected).isNotEmpty() &&
+                                !ScreenTimeController.hasUsageAccess(this)) {
+                                AlertDialog.Builder(this).setTitle("Screen-time monitoring needs access")
+                                    .setMessage("Enable Usage Access for Rudra before starting this managed child session.")
+                                    .setNegativeButton("Cancel", null)
+                                    .setPositiveButton("Open settings") { _, _ -> ScreenTimeController.openUsageAccessSettings(this) }
+                                    .show()
+                            } else {
+                                startActivity(Intent(this, ChildModeActivity::class.java)
+                                    .putExtra(ChildModeActivity.EXTRA_PROFILE_ID, selected.id))
+                            }
+                        }
                         3 -> AlertDialog.Builder(this).setTitle("Delete ${selected.name}?")
                             .setMessage("This removes the child's local profile and restores apps suspended by its screen-time policy.")
                             .setNegativeButton("Cancel", null)
