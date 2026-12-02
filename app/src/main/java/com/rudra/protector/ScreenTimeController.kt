@@ -55,8 +55,8 @@ object ScreenTimeController {
         }
         val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         return try {
-            manager.queryAndAggregateUsageStats(calendar.timeInMillis, System.currentTimeMillis())
-                [packageName]?.totalTimeInForeground ?: 0L
+            val stats = manager.queryAndAggregateUsageStats(calendar.timeInMillis, System.currentTimeMillis())
+            stats[packageName]?.totalTimeInForeground ?: 0L
         } catch (_: Exception) { 0L }
     }
 
