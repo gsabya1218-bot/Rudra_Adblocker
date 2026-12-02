@@ -31,8 +31,8 @@ class ChildModeActivity : Activity() {
             return
         }
         if (ManagedModeController.isDeviceOwner(this)) {
-            ManagedModeController.startLockTask(this, selected)
-            if (ScreenTimeController.hasUsageAccess(this) && ScreenTimeController.limits(this, selected).isNotEmpty()) {
+            managedSession = ManagedModeController.startLockTask(this, selected)
+            if (managedSession && ScreenTimeController.hasUsageAccess(this) && ScreenTimeController.limits(this, selected).isNotEmpty()) {
                 val monitor = Intent(this, ScreenTimeMonitorService::class.java)
                     .putExtra(ScreenTimeMonitorService.EXTRA_PROFILE_ID, selected.id)
                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(monitor) else startService(monitor)
@@ -53,6 +53,7 @@ class ChildModeActivity : Activity() {
         root.addView(TextView(this).apply {
             text = when {
                 !ManagedModeController.isDeviceOwner(this@ChildModeActivity) -> "Choose one of your approved activities. This phone is not enrolled for device-wide restrictions."
+                !managedSession -> "Managed mode could not start. Ask a parent to check device enrollment."
                 ScreenTimeController.limits(this@ChildModeActivity, selected).isNotEmpty() && !ScreenTimeController.hasUsageAccess(this@ChildModeActivity) -> "Managed session active, but screen-time monitoring needs Usage Access. Ask a parent to enable it."
                 else -> "Managed child session is active. Parent PIN is required to exit."
             }
@@ -87,8 +88,8 @@ class ChildModeActivity : Activity() {
                                 if (limit != null && used >= limit) {
                                     AlertDialog.Builder(this@ChildModeActivity).setMessage("The daily time limit for $label has been reached. Ask a parent to review it.")
                                         .setPositiveButton("OK", null).show()
-                                } else ManagedModeController.launchApprovedApp(this@ChildModeActivity, launch)
-                            } else ManagedModeController.launchApprovedApp(this@ChildModeActivity, launch)
+                                } else launchApproved(launch, label)
+                            } else launchApproved(launch, label)
                         }
                     }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 })
                 }
