@@ -3,7 +3,7 @@ package com.rudra.protector
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
-import android.os.Bundle
+import android.os.Bundle\nimport android.os.Build
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -28,7 +28,7 @@ class ChildModeActivity : Activity() {
             finish()
             return
         }
-        val root = LinearLayout(this).apply {
+        if (ManagedModeController.isDeviceOwner(this)) {\n            ManagedModeController.startLockTask(this, selected)\n            val monitor = Intent(this, ScreenTimeMonitorService::class.java)\n                .putExtra(ScreenTimeMonitorService.EXTRA_PROFILE_ID, selected.id)\n            if (Build.VERSION.SDK_INT >= 26) startForegroundService(monitor) else startService(monitor)\n        }\n        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = android.view.Gravity.CENTER
             setPadding(28, 32, 28, 32)
@@ -41,7 +41,7 @@ class ChildModeActivity : Activity() {
             gravity = android.view.Gravity.CENTER
         })
         root.addView(TextView(this).apply {
-            text = "Choose one of your approved activities."
+            text = if (ManagedModeController.isDeviceOwner(this@ChildModeActivity)) "Managed child session is active. Parent PIN is required to exit." else "Choose one of your approved activities. This phone is not enrolled for device-wide restrictions."
             textSize = 17f
             setTextColor(0xFF43536A.toInt())
             gravity = android.view.Gravity.CENTER
@@ -66,7 +66,7 @@ class ChildModeActivity : Activity() {
                         text = label
                         textSize = 19f
                         isAllCaps = false
-                        setOnClickListener { startActivity(launch) }
+                        setOnClickListener {\n                            if (ScreenTimeController.hasUsageAccess(this@ChildModeActivity) && ManagedModeController.isDeviceOwner(this@ChildModeActivity)) {\n                                val limit = ScreenTimeController.dailyLimit(this@ChildModeActivity, selected.id, packageName)\n                                val used = ScreenTimeController.usageMinutesToday(this@ChildModeActivity, packageName)\n                                if (limit != null && used >= limit) {\n                                    AlertDialog.Builder(this@ChildModeActivity).setMessage("The daily time limit for $label has been reached. Ask a parent to review it.")\n                                        .setPositiveButton("OK", null).show()\n                                } else ManagedModeController.launchApprovedApp(this@ChildModeActivity, launch)\n                            } else ManagedModeController.launchApprovedApp(this@ChildModeActivity, launch)\n                        }
                     }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 })
                 }
             }
@@ -91,7 +91,7 @@ class ChildModeActivity : Activity() {
             .setPositiveButton("Unlock") { _, _ ->
                 val entered = pinField.text.toString().toCharArray()
                 if (ChildProfileStore.verifyParentPin(this, entered)) {
-                    finish()
+                    stopService(Intent(this, ScreenTimeMonitorService::class.java))\n                    ScreenTimeController.clearProfile(this, profile()?.id ?: "")\n                    ManagedModeController.exitToParent(this)\n                    finish()
                 } else {
                     AlertDialog.Builder(this).setMessage("That PIN was not correct.")
                         .setPositiveButton("Try again") { _, _ -> requestParentExit() }.show()
