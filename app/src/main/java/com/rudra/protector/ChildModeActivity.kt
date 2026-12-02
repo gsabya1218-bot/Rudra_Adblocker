@@ -11,7 +11,8 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 
-class ChildModeActivity : Activity() {\n    private var managedSession = false
+class ChildModeActivity : Activity() {
+    private var managedSession = false
     private fun profile() = ChildProfileStore.profiles(this)
         .firstOrNull { it.id == intent.getStringExtra(EXTRA_PROFILE_ID) }
 
