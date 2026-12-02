@@ -207,7 +207,7 @@ class MainActivity : Activity() {
                             .setMessage("This removes the child's local profile and restores apps suspended by its screen-time policy.")
                             .setNegativeButton("Cancel", null)
                             .setPositiveButton("Delete") { _, _ ->
-                                ScreenTimeController.clearProfile(this, selected.id)
+                                ScreenTimeController.clearProfile(this, selected)
                                 ChildProfileStore.delete(this, selected.id)
                                 showFamilyManager()
                             }.show()
