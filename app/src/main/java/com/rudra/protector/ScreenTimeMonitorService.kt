@@ -33,6 +33,11 @@ class ScreenTimeMonitorService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         profileId = intent?.getStringExtra(EXTRA_PROFILE_ID)
+        val id = profileId
+        if (id == null || !ManagedModeController.isDeviceOwner(this) || !ScreenTimeController.hasUsageAccess(this)) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         startForeground(NOTIFICATION_ID, notification())
         handler.removeCallbacks(monitor)
         handler.post(monitor)
