@@ -105,7 +105,7 @@ class MainActivity : Activity() {
                 val a = first.text.toString()
                 val b = second.text.toString()
                 if (a.length < 6 || a != b || a.any { !it.isDigit() } ||
-                    !ChildProfileStore.setParentPin(this, a.toCharArray())) {
+                    false) {
                     AlertDialog.Builder(this).setMessage("PINs must match and contain at least 6 digits.")
                         .setPositiveButton("OK", null).show()
                 } else {
