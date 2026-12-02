@@ -15,37 +15,50 @@ class MainActivity : Activity() {
     private lateinit var action: Button
     private lateinit var testResult: TextView
     private val vpnRequest = 4101
+    private val prefs by lazy { getSharedPreferences("rudra_preferences", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            setPadding(28, 32, 28, 32); setBackgroundColor(0xFF071B2B.toInt())
+            setPadding(28, 28, 28, 28); setBackgroundColor(0xFF071B2B.toInt())
         }
         fun text(value: String, size: Float, color: Int) = TextView(this).apply {
             text = value; textSize = size; setTextColor(color); gravity = Gravity.CENTER
         }
         root.addView(text("RUDRA", 34f, 0xFFFFFFFF.toInt()))
-        root.addView(text("AD PROTECTOR  •  SECURITY CHECK", 14f, 0xFF61C89A.toInt()))
+        root.addView(text("PRIVATE DNS FILTER", 14f, 0xFF61C89A.toInt()))
+        root.addView(text("A lighter, user-controlled way to filter known ad and tracking domains.", 15f, 0xFFB8C7D2.toInt()),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
         status = text("Protection is off", 22f, 0xFFFFFFFF.toInt())
-        root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 34 })
-        root.addView(text("DNS protection plus a local app-permission review. This is a risk check, not a malware scanner or guarantee against hacking.", 14f, 0xFFB8C7D2.toInt()),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14 })
+        root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 26 })
+        root.addView(text("Rudra filters a small local list of DNS domains. It does not inspect page content, scan files, or guarantee that every ad is blocked.", 13f, 0xFFB8C7D2.toInt()),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
         action = Button(this).apply { text = "Start protection"; setOnClickListener { toggle() } }
-        root.addView(action, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 20 })
-        root.addView(Button(this).apply { text = "Scan installed apps"; setOnClickListener { showAppScan() } },
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10 })
+        root.addView(action, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
+        root.addView(Button(this).apply { text = "How it works & privacy"; setOnClickListener { showPrivacyDetails() } },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
+        root.addView(Button(this).apply { text = "Scan visible apps"; setOnClickListener { showAppScan() } },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
         root.addView(Button(this).apply { text = "Security event history"; setOnClickListener { showEvents() } },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
         root.addView(Button(this).apply { text = "Run quick app test"; setOnClickListener { runQuickTest() } },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
         testResult = text("Quick test not run yet", 13f, 0xFFB8C7D2.toInt())
         root.addView(testResult, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10 })
-        root.addView(text("Banking and UPI apps are not inspected internally. Rudra never reads payment data, PINs, SMS or transaction contents.", 12f, 0xFF91A5B4.toInt()),
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
+        root.addView(text("Game tip: if a game reward, login, or feature stops working, pause Rudra before using that feature. Some games rely on ad networks for rewarded content.", 12f, 0xFF91A5B4.toInt()),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 16 })
+        root.addView(text("The app review is a basic permission check—not antivirus or a malware detector. It does not inspect banking or UPI activity.", 12f, 0xFF91A5B4.toInt()),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10 })
         root.addView(Button(this).apply { text = "Uninstall Rudra"; setOnClickListener { confirmUninstall() } },
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14 })
         setContentView(root); refresh()
+    }
+
+    private fun showPrivacyDetails() {
+        AlertDialog.Builder(this).setTitle("How Rudra handles DNS")
+            .setMessage("Rudra creates a local Android VPN interface to receive DNS requests. Requests for domains not on its local blocklist are forwarded to Cloudflare DNS over HTTPS (1.1.1.1). Rudra does not operate a remote VPN server and does not route your general web traffic through Rudra.\n\nRudra's app-install and permission-review history is stored locally on this phone. Rudra does not send that history to a Rudra server. Cloudflare processes DNS requests under its own privacy policy.\n\nFiltering is limited: some ads use encrypted or hard-coded connections, and some games use ad services for rewards. If a game feature breaks, stop protection and retry.")
+            .setPositiveButton("Close", null).show()
     }
 
     private fun showAppScan() {
@@ -60,9 +73,9 @@ class MainActivity : Activity() {
                 append("\n")
             }
             if (flagged.isEmpty()) append("No high-risk permission combinations were identified in the apps visible to this scan.")
-            append("\nPermission screening cannot prove an app is safe or detect all malware.")
+            append("\nThis is permission screening only. It cannot prove an app is safe or detect all malware.")
         }
-        AlertDialog.Builder(this).setTitle("App security review").setMessage(body).setPositiveButton("OK", null).show()
+        AlertDialog.Builder(this).setTitle("Visible app permission review").setMessage(body).setPositiveButton("OK", null).show()
     }
 
     private fun showEvents() {
@@ -80,7 +93,7 @@ class MainActivity : Activity() {
         val passed = checks.count { it }
         testResult.text = passed.toString() + "/" + checks.size + " local checks passed\n" +
             (if (RudraVpnService.isRunning) "VPN: active" else "VPN: off") +
-            "\nDevice-level security testing is still required."
+            "\nThis does not replace real-device testing."
         testResult.setTextColor(if (passed == checks.size) 0xFF61C89A.toInt() else 0xFFFFB36B.toInt())
     }
 
@@ -96,6 +109,20 @@ class MainActivity : Activity() {
 
     private fun toggle() {
         if (RudraVpnService.isRunning) { stopService(Intent(this, RudraVpnService::class.java)); refresh(false); return }
+        if (prefs.getBoolean("dns_disclosure_accepted", false)) {
+            requestVpnPermission()
+        } else {
+            AlertDialog.Builder(this).setTitle("Before you turn on Rudra")
+                .setMessage("Rudra uses Android's local VPN permission only to filter DNS requests. Allowed DNS requests are sent to Cloudflare DNS over HTTPS (1.1.1.1), where Cloudflare processes them under its privacy policy. Rudra does not route general internet traffic through a Rudra server. Some game ads or reward features may stop working. You can stop protection at any time.")
+                .setNegativeButton("Not now", null)
+                .setPositiveButton("I understand — continue") { _, _ ->
+                    prefs.edit().putBoolean("dns_disclosure_accepted", true).apply()
+                    requestVpnPermission()
+                }.show()
+        }
+    }
+
+    private fun requestVpnPermission() {
         val consent = VpnService.prepare(this)
         if (consent != null) startActivityForResult(consent, vpnRequest) else startProtection()
     }
