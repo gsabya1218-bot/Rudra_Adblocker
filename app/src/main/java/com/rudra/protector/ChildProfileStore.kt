@@ -21,7 +21,9 @@ object ChildProfileStore {
     private const val PREFS = "rudra_child_mode"
     private const val PROFILES = "profiles"
     private const val PIN_SALT = "parent_pin_salt"
-    private const val PIN_HASH = "parent_pin_hash"\n    private const val RECOVERY_SALT = "parent_recovery_salt"\n    private const val RECOVERY_HASH = "parent_recovery_hash"
+    private const val PIN_HASH = "parent_pin_hash"
+    private const val RECOVERY_SALT = "parent_recovery_salt"
+    private const val RECOVERY_HASH = "parent_recovery_hash"
     private const val PIN_ITERATIONS = 120_000
     private const val PIN_BITS = 256
 
@@ -95,7 +97,7 @@ object ChildProfileStore {
 
     fun setParentPinAndCreateRecovery(context: Context, pin: CharArray): String? {
         if (pin.size < 6 || pin.any { !it.isDigit() }) {
-            pin.fill('\\u0000')
+            pin.fill('\u0000')
             return null
         }
         val code = newRecoveryCode()
@@ -131,8 +133,8 @@ object ChildProfileStore {
         } catch (_: Exception) {
             return null
         } finally {
-            recoveryCode.fill('\\u0000')
-            newPin.fill('\\u0000')
+            recoveryCode.fill('\u0000')
+            newPin.fill('\u0000')
         }
     }
 
