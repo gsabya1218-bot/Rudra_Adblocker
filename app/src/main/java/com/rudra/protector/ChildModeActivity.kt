@@ -3,7 +3,8 @@ package com.rudra.protector
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
-import android.os.Bundle\nimport android.os.Build
+import android.os.Bundle
+import android.os.Build
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -28,7 +29,13 @@ class ChildModeActivity : Activity() {
             finish()
             return
         }
-        if (ManagedModeController.isDeviceOwner(this)) {\n            ManagedModeController.startLockTask(this, selected)\n            val monitor = Intent(this, ScreenTimeMonitorService::class.java)\n                .putExtra(ScreenTimeMonitorService.EXTRA_PROFILE_ID, selected.id)\n            if (Build.VERSION.SDK_INT >= 26) startForegroundService(monitor) else startService(monitor)\n        }\n        val root = LinearLayout(this).apply {
+        if (ManagedModeController.isDeviceOwner(this)) {
+            ManagedModeController.startLockTask(this, selected)
+            val monitor = Intent(this, ScreenTimeMonitorService::class.java)
+                .putExtra(ScreenTimeMonitorService.EXTRA_PROFILE_ID, selected.id)
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(monitor) else startService(monitor)
+        }
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = android.view.Gravity.CENTER
             setPadding(28, 32, 28, 32)
@@ -66,7 +73,16 @@ class ChildModeActivity : Activity() {
                         text = label
                         textSize = 19f
                         isAllCaps = false
-                        setOnClickListener {\n                            if (ScreenTimeController.hasUsageAccess(this@ChildModeActivity) && ManagedModeController.isDeviceOwner(this@ChildModeActivity)) {\n                                val limit = ScreenTimeController.dailyLimit(this@ChildModeActivity, selected.id, packageName)\n                                val used = ScreenTimeController.usageMinutesToday(this@ChildModeActivity, packageName)\n                                if (limit != null && used >= limit) {\n                                    AlertDialog.Builder(this@ChildModeActivity).setMessage("The daily time limit for $label has been reached. Ask a parent to review it.")\n                                        .setPositiveButton("OK", null).show()\n                                } else ManagedModeController.launchApprovedApp(this@ChildModeActivity, launch)\n                            } else ManagedModeController.launchApprovedApp(this@ChildModeActivity, launch)\n                        }
+                        setOnClickListener {
+                            if (ScreenTimeController.hasUsageAccess(this@ChildModeActivity) && ManagedModeController.isDeviceOwner(this@ChildModeActivity)) {
+                                val limit = ScreenTimeController.dailyLimit(this@ChildModeActivity, selected.id, packageName)
+                                val used = ScreenTimeController.usageMinutesToday(this@ChildModeActivity, packageName)
+                                if (limit != null && used >= limit) {
+                                    AlertDialog.Builder(this@ChildModeActivity).setMessage("The daily time limit for $label has been reached. Ask a parent to review it.")
+                                        .setPositiveButton("OK", null).show()
+                                } else ManagedModeController.launchApprovedApp(this@ChildModeActivity, launch)
+                            } else ManagedModeController.launchApprovedApp(this@ChildModeActivity, launch)
+                        }
                     }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 })
                 }
             }
@@ -88,15 +104,69 @@ class ChildModeActivity : Activity() {
             .setMessage("Enter the parent's PIN to leave Child Mode.")
             .setView(pinField)
             .setNegativeButton("Stay here", null)
+            .setNeutralButton("Recovery code") { _, _ -> recoverParentAccess() }
             .setPositiveButton("Unlock") { _, _ ->
                 val entered = pinField.text.toString().toCharArray()
                 if (ChildProfileStore.verifyParentPin(this, entered)) {
-                    stopService(Intent(this, ScreenTimeMonitorService::class.java))\n                    ScreenTimeController.clearProfile(this, profile()?.id ?: "")\n                    ManagedModeController.exitToParent(this)\n                    finish()
+                    leaveChildMode()
                 } else {
                     AlertDialog.Builder(this).setMessage("That PIN was not correct.")
                         .setPositiveButton("Try again") { _, _ -> requestParentExit() }.show()
                 }
             }.show()
+    }
+
+
+    private fun recoverParentAccess() {
+        val code = android.widget.EditText(this).apply {
+            hint = "12-digit recovery code"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        }
+        val first = android.widget.EditText(this).apply {
+            hint = "New parent PIN"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val second = android.widget.EditText(this).apply {
+            hint = "Confirm new PIN"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 8, 32, 0)
+            addView(code)
+            addView(first)
+            addView(second)
+        }
+        AlertDialog.Builder(this).setTitle("Recover parent access")
+            .setMessage("Use the saved recovery code to reset the parent PIN.")
+            .setView(layout).setNegativeButton("Cancel", null)
+            .setPositiveButton("Reset and exit") { _, _ ->
+                val pin = first.text.toString()
+                if (pin.length < 6 || pin != second.text.toString() || pin.any { !it.isDigit() }) {
+                    AlertDialog.Builder(this).setMessage("The new PINs must match and contain at least 6 digits.")
+                        .setPositiveButton("OK", null).show()
+                } else {
+                    val nextCode = ChildProfileStore.resetParentPinWithRecovery(
+                        this, code.text.toString().toCharArray(), pin.toCharArray()
+                    )
+                    if (nextCode == null) {
+                        AlertDialog.Builder(this).setMessage("The recovery code was not accepted.")
+                            .setPositiveButton("OK", null).show()
+                    } else {
+                        AlertDialog.Builder(this).setTitle("New recovery code")
+                            .setMessage("Save this new code; the previous code no longer works:\\n\\n$nextCode")
+                            .setPositiveButton("Saved — exit") { _, _ -> leaveChildMode() }.show()
+                    }
+                }
+            }.show()
+    }
+
+    private fun leaveChildMode() {
+        val id = profile()?.id ?: ""
+        stopService(Intent(this, ScreenTimeMonitorService::class.java))
+        ScreenTimeController.clearProfile(this, id)
+        ManagedModeController.exitToParent(this)
+        finish()
     }
 
     @Deprecated("Back is intercepted to request parent authentication")
