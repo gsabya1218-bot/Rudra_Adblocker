@@ -25,7 +25,7 @@ The command is for a dedicated test device. For production deployments, use Andr
 2. Tap **Parent exit** and authenticate with the parent PIN.
 3. Rudra removes the approved apps from the lock-task allowlist, stops lock task, and restores any packages it suspended for that profile.
 
-If the parent PIN is lost, the app must not provide a hidden bypass. A recovery-code flow is required before production kiosk rollout. For a test device, use the documented device-owner removal/reprovisioning process for that device; factory reset may be required.
+When the parent PIN is first created, Rudra displays a one-time 12-digit recovery code. Store it offline. From the parent PIN prompt, choose **Forgot PIN?** or **Recovery code** to set a new PIN. A successful reset rotates the recovery code; the previous code stops working. If both PIN and recovery code are lost, use the documented device-owner removal/reprovisioning process for that device; factory reset may be required.
 
 ## Screen-time behavior
 
