@@ -170,7 +170,7 @@ class ChildModeActivity : Activity() {
     private fun leaveChildMode() {
         val id = profile()?.id ?: ""
         stopService(Intent(this, ScreenTimeMonitorService::class.java))
-        ScreenTimeController.clearProfile(this, id)
+        profile()?.let { ScreenTimeController.clearProfile(this, it) }
         ManagedModeController.exitToParent(this)
         finish()
     }
