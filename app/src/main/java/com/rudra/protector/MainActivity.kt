@@ -1,5 +1,4 @@
 package com.rudra.protector
-
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -20,86 +19,83 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(28, 32, 28, 32)
-            setBackgroundColor(0xFF071B2B.toInt())
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setPadding(28, 32, 28, 32); setBackgroundColor(0xFF071B2B.toInt())
         }
         fun text(value: String, size: Float, color: Int) = TextView(this).apply {
             text = value; textSize = size; setTextColor(color); gravity = Gravity.CENTER
         }
         root.addView(text("RUDRA", 34f, 0xFFFFFFFF.toInt()))
-        root.addView(text("AD PROTECTOR", 14f, 0xFF61C89A.toInt()))
+        root.addView(text("AD PROTECTOR  •  SECURITY CHECK", 14f, 0xFF61C89A.toInt()))
         status = text("Protection is off", 22f, 0xFFFFFFFF.toInt())
-        root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 42 })
-        root.addView(text(
-            "Filters configured DNS advertising domains. It does not scan files or guarantee protection from hacking.",
-            14f, 0xFFB8C7D2.toInt()
-        ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = 16 })
-        action = Button(this).apply {
-            text = "Start protection"
-            setOnClickListener { toggle() }
-        }
-        root.addView(action, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 24 })
-        val test = Button(this).apply {
-            text = "Run quick app test"
-            setOnClickListener { runQuickTest() }
-        }
-        root.addView(test, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
+        root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 34 })
+        root.addView(text("DNS protection plus a local app-permission review. This is a risk check, not a malware scanner or guarantee against hacking.", 14f, 0xFFB8C7D2.toInt()),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 14 })
+        action = Button(this).apply { text = "Start protection"; setOnClickListener { toggle() } }
+        root.addView(action, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 20 })
+        root.addView(Button(this).apply { text = "Scan installed apps"; setOnClickListener { showAppScan() } },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10 })
+        root.addView(Button(this).apply { text = "Security event history"; setOnClickListener { showEvents() } },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
+        root.addView(Button(this).apply { text = "Run quick app test"; setOnClickListener { runQuickTest() } },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
         testResult = text("Quick test not run yet", 13f, 0xFFB8C7D2.toInt())
-        root.addView(testResult, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
-        root.addView(text(
-            "Stopping protection restores normal routing. Rudra does not change Wi-Fi, mobile-data, APN or system DNS settings.",
-            12f, 0xFF91A5B4.toInt()
-        ), LinearLayout.LayoutParams(-1, -2).apply { topMargin = 22 })
-        val uninstall = Button(this).apply {
-            text = "Uninstall Rudra"
-            setOnClickListener { confirmUninstall() }
+        root.addView(testResult, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 10 })
+        root.addView(text("Banking and UPI apps are not inspected internally. Rudra never reads payment data, PINs, SMS or transaction contents.", 12f, 0xFF91A5B4.toInt()),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
+        root.addView(Button(this).apply { text = "Uninstall Rudra"; setOnClickListener { confirmUninstall() } },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
+        setContentView(root); refresh()
+    }
+
+    private fun showAppScan() {
+        val reports = AppSecurityAudit.scanInstalledApps(this)
+        val flagged = reports.filter { it.level != AppSecurityAudit.Level.LOW }
+        val body = buildString {
+            append("Checked ").append(reports.size).append(" visible launchable apps.\n")
+            append("Apps needing review: ").append(flagged.size).append("\n\n")
+            flagged.take(18).forEach { report ->
+                append(report.appName).append(" — ").append(report.level.name).append("\n")
+                report.reasons.forEach { reason -> append(" • ").append(reason).append("\n") }
+                append("\n")
+            }
+            if (flagged.isEmpty()) append("No high-risk permission combinations were identified in the apps visible to this scan.")
+            append("\nPermission screening cannot prove an app is safe or detect all malware.")
         }
-        root.addView(uninstall, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 24 })
-        setContentView(root)
-        refresh()
+        AlertDialog.Builder(this).setTitle("App security review").setMessage(body).setPositiveButton("OK", null).show()
+    }
+
+    private fun showEvents() {
+        val events = AppSecurityAudit.readEvents(this)
+        val body = if (events.isEmpty()) "No app-install or scan events recorded yet." else
+            events.joinToString("\n\n") { e -> e.time + "\n" + e.appName + ": " + e.level + "\n" + e.reasons.joinToString("; ") }
+        AlertDialog.Builder(this).setTitle("Local security history").setMessage(body).setPositiveButton("OK", null).show()
     }
 
     private fun runQuickTest() {
         val checks = listOf(
-            "Blocklist test" to (DomainBlocklist.isBlocked("ads.doubleclick.net") &&
-                !DomainBlocklist.isBlocked("example.com")),
-            "DNS parser test" to (DnsCodec.readQuestion(dnsTestPacket())?.name == "example.com")
+            DomainBlocklist.isBlocked("ads.doubleclick.net") && !DomainBlocklist.isBlocked("example.com"),
+            AppSecurityAudit.selfTest()
         )
-        val passed = checks.count { it.second }
-        val vpn = if (RudraVpnService.isRunning) "VPN: active" else "VPN: off (start protection to test the tunnel)"
-        testResult.text = passed.toString() + "/" + checks.size +
-            " local checks passed\n" + vpn +
-            "\nDevice-level network testing is still required."
+        val passed = checks.count { it }
+        testResult.text = passed.toString() + "/" + checks.size + " local checks passed\n" +
+            (if (RudraVpnService.isRunning) "VPN: active" else "VPN: off") +
+            "\nDevice-level security testing is still required."
         testResult.setTextColor(if (passed == checks.size) 0xFF61C89A.toInt() else 0xFFFFB36B.toInt())
     }
 
-    private fun dnsTestPacket(): ByteArray {
-        val qname = byteArrayOf(7) + "example".toByteArray() + byteArrayOf(3) +
-            "com".toByteArray() + byteArrayOf(0, 1, 0, 1)
-        return ByteArray(12) + qname
-    }
-
     private fun confirmUninstall() {
-        AlertDialog.Builder(this)
-            .setTitle("Uninstall Rudra?")
-            .setMessage("Android will ask you to confirm removal of Rudra Ad Protector. Protection will stop when the app is removed.")
+        AlertDialog.Builder(this).setTitle("Uninstall Rudra?")
+            .setMessage("Android will ask you to confirm removal. Protection and local event history will stop/be removed.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Continue") { _, _ ->
                 stopService(Intent(this, RudraVpnService::class.java))
-                val deleteIntent = Intent(Intent.ACTION_DELETE, Uri.parse("package:" + packageName))
-                startActivity(deleteIntent)
-            }
-            .show()
+                startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:" + packageName)))
+            }.show()
     }
 
     private fun toggle() {
-        if (RudraVpnService.isRunning) {
-            stopService(Intent(this, RudraVpnService::class.java))
-            refresh(false)
-            return
-        }
+        if (RudraVpnService.isRunning) { stopService(Intent(this, RudraVpnService::class.java)); refresh(false); return }
         val consent = VpnService.prepare(this)
         if (consent != null) startActivityForResult(consent, vpnRequest) else startProtection()
     }
@@ -113,14 +109,11 @@ class MainActivity : Activity() {
     private fun startProtection() {
         val intent = Intent(this, RudraVpnService::class.java)
         if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
-        status.text = "Starting protection…"
-        action.text = "Stop protection"
+        status.text = "Starting protection…"; action.text = "Stop protection"
     }
-
     private fun refresh(active: Boolean = RudraVpnService.isRunning) {
         status.text = if (active) "Protection is running" else "Protection is off"
         action.text = if (active) "Stop protection" else "Start protection"
     }
-
     override fun onResume() { super.onResume(); if (::status.isInitialized) refresh() }
 }
