@@ -160,7 +160,7 @@ class ChildModeActivity : Activity() {
                             .setPositiveButton("OK", null).show()
                     } else {
                         AlertDialog.Builder(this).setTitle("New recovery code")
-                            .setMessage("Save this new code; the previous code no longer works:\\n\\n$nextCode")
+                            .setMessage("Save this new code; the previous code no longer works:\n\n$nextCode")
                             .setPositiveButton("Saved — exit") { _, _ -> leaveChildMode() }.show()
                     }
                 }
