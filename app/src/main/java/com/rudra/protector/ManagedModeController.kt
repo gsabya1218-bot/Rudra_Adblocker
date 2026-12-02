@@ -27,7 +27,7 @@ object ManagedModeController {
         }.distinct().toTypedArray()
         return try {
             dpm.setLockTaskPackages(admin(context), allowed)
-            dpm.setLockTaskFeatures(admin(context), DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
+            dpm.setLockTaskFeatures(admin(context), DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS)
             true
         } catch (_: SecurityException) {
             false
